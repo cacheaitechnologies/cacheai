@@ -34,7 +34,7 @@ class Client:
 
         client = Client(
             api_key="your-api-key",
-            base_url="https://api.cacheai.io/v1"
+            base_url="https://api.cacheai.tech/v1"
         )
 
         response = client.chat.completions.create(
