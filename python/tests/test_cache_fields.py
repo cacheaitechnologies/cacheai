@@ -90,3 +90,113 @@ def test_cache_update_sends_prompt_and_cache_options():
     assert upd.call_args.args[0] == f"/cache/{KEY}"
     body = upd.call_args.kwargs["json"]
     assert body["output"] == "o" and body["prompt"] == "p" and body["cache_options"] == {"anonymous": False}
+
+
+def test_cache_delete_uses_the_delete_path():
+    client = _client()
+    with patch.object(client, "_delete", return_value={"message": "ok", "cache_key": KEY}) as dele:
+        r = client.cache.delete(KEY)
+    assert dele.call_args.args[0] == f"/cache/{KEY}"
+    assert r["cache_key"] == KEY
+
+
+def test_client_delete_sends_a_delete_request():
+    client = _client()
+
+    class _Resp:
+        ok = True
+        status_code = 200
+
+        def json(self):
+            return {"message": "ok"}
+
+    with patch.object(client._session, "delete", return_value=_Resp()) as dele:
+        assert client._delete(f"/cache/{KEY}") == {"message": "ok"}
+    assert dele.call_args.args[0] == f"https://api.cacheai.tech/v1/cache/{KEY}"
+    assert dele.call_args.kwargs["headers"]["Authorization"] == "Bearer test-key"
+
+
+def test_cache_search_sends_the_conditions():
+    client = _client()
+    with patch.object(client, "_get", return_value={"total": 0, "results": []}) as get:
+        r = client.cache.search(search_text="fuji", include_deleted=True, page=2, per_page=5)
+    assert get.call_args.args[0] == "/cache/search"
+    assert get.call_args.kwargs["params"] == {
+        "page": 2, "per_page": 5, "search_text": "fuji", "include_deleted": "true"}
+    assert r["total"] == 0
+
+
+def test_cache_search_defaults():
+    client = _client()
+    with patch.object(client, "_get", return_value={"total": 0, "results": []}) as get:
+        client.cache.search()
+    assert get.call_args.kwargs["params"] == {"page": 1, "per_page": 20}
+
+
+def test_delete_by_time_sends_the_range_and_deletes_by_default():
+    client = _client()
+    with patch.object(client, "_post", return_value={"message": "ok"}) as post:
+        client.cache.delete_by_time(after_timestamp="2026-09-01T00:00:00+09:00")
+    assert post.call_args.args[0] == "/cache/delete"
+    assert post.call_args.kwargs["json"] == {
+        "include_deleted": False, "preview_only": False, "after_timestamp": "2026-09-01T00:00:00+09:00"}
+
+
+def test_delete_by_time_preview_only():
+    client = _client()
+    with patch.object(client, "_post", return_value={"message": "preview"}) as post:
+        client.cache.delete_by_time(before_timestamp="2026-09-30T00:00:00+09:00", preview_only=True)
+    body = post.call_args.kwargs["json"]
+    assert body["preview_only"] is True
+    assert "after_timestamp" not in body and body["before_timestamp"] == "2026-09-30T00:00:00+09:00"
+
+
+def test_delete_by_time_requires_a_time_condition():
+    import pytest
+    from cacheai.exceptions import ValidationError
+
+    client = _client()
+    with patch.object(client, "_post") as post:
+        with pytest.raises(ValidationError):
+            client.cache.delete_by_time()
+    assert not post.called
+
+
+def test_required_headers_are_sent_with_every_request():
+    from cacheai import __version__
+
+    client = _client()
+
+    class _Resp:
+        ok = True
+        status_code = 200
+
+        def json(self):
+            return {}
+
+    for method, call in (("get", lambda: client._get("/cache/search")),
+                         ("post", lambda: client._post("/cache/delete", json={})),
+                         ("put", lambda: client._update("/cache/k", json={})),
+                         ("delete", lambda: client._delete("/cache/k"))):
+        with patch.object(client._session, method, return_value=_Resp()) as m:
+            call()
+        headers = m.call_args.kwargs["headers"]
+        assert headers["Authorization"] == "Bearer test-key"
+        assert headers["Content-Type"] == "application/json"
+        assert headers["User-Agent"] == f"cacheai-python/{__version__}"
+
+
+def test_cache_disabled_header_is_sent_only_when_the_cache_is_disabled():
+    assert "X-CacheAI-Enable-Cache" not in Client(api_key="test-key")._get_headers()
+    assert Client(api_key="test-key", enable_cache=False)._get_headers()["X-CacheAI-Enable-Cache"] == "false"
+
+
+def test_chat_request_sends_the_model_and_the_messages():
+    client = _client()
+    messages = [{"role": "user", "content": "q"}]
+    data = dict(_completion(), cache_hit=True, cache_key=KEY)
+    with patch.object(client, "_post", return_value=data) as post:
+        client.chat.completions.create(model="m", messages=messages)
+    assert post.call_args.args[0] == "/chat/completions"
+    payload = post.call_args.kwargs["json"]
+    assert payload["model"] == "m" and payload["messages"] == messages

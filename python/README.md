@@ -79,6 +79,20 @@ response = client.chat.completions.create(
 print(response.choices[0].message.content)
 ```
 
+### Try the cache: ask the same question twice
+
+```python
+messages = [{"role": "user", "content": "What is the deepest lake in the world?"}]
+
+for i in (1, 2):
+    response = client.chat.completions.create(model="gpt-4o-mini", messages=messages)
+    print(i, response.cache_hit)
+# 1 False  <- cache miss: the SDK called your baseline LLM and registered the answer
+# 2 True   <- cache hit: the answer came from the cache (usually faster)
+```
+
+If the same question was already cached, the first call is also a hit. To try again from a cache miss, delete the entry (see [Cache Management](#cache-management)).
+
 ### With Environment Variables
 
 ```python
@@ -242,7 +256,29 @@ client.cache.update(
 
 # Get a cache entry
 client.cache.get(cache_key: str) -> Dict
+
+# Delete a cache entry (logical deletion): the same question is a cache miss again
+client.cache.delete(cache_key: str) -> Dict
+
+# Search your cache entries (newest first, paginated)
+client.cache.search(
+    search_text: Optional[str] = None,       # Partial match on the prompt and the output
+    converter_type: Optional[str] = None,
+    include_deleted: bool = False,
+    page: int = 1,
+    per_page: int = 20
+) -> Dict                                    # total, page, per_page, results
+
+# Delete your cache entries registered in a time range (logical deletion)
+client.cache.delete_by_time(
+    after_timestamp: Optional[str] = None,   # ISO 8601, e.g. "2026-09-01T00:00:00+09:00"
+    before_timestamp: Optional[str] = None,  # At least one of the two is required
+    include_deleted: bool = False,
+    preview_only: bool = False               # True: delete nothing, only return the target
+) -> Dict
 ```
+
+`delete_by_time()` deletes immediately by default. Set `preview_only=True` to check the target first, then call it again without it.
 
 An anonymous cache (`cache_options={"anonymous": True}`) is shared among users (within the same company for business use). Registering and updating anonymous caches, and operating on other users' caches, may require administrator permission.
 

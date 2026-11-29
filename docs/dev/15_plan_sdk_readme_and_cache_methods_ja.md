@@ -19,13 +19,17 @@ Python SDK(`python/`、PyPIの`cacheai`)について、READMEと実際の動作�
 | 6 | `cache.update()`が、`prompt`・`cache_options`(匿名登録)を明示的な引数として持たない(`**kwargs`で渡せる) | 引数として明示し、docstringに追記 |
 | 7 | READMEの「Examples」が、存在しないファイル(`streaming_example.py`、`error_handling.py`)にリンクしている | 実在するサンプルのリンクに差し替え |
 | 8 | `ChatCompletion`に、キャッシュのヒット/ミスの項目が無く、利用者がヒットかミスかを判別できない | `cache_hit`、`cache_key`、`processing_time`、`requires_baseline_model`を追加。ミス時(ベースラインモデルの回答を返すとき)も、WebAPIの応答の値を保持する |
+| 9 | SDKに、キャッシュエントリの削除メソッドが無い | `cache.delete(cache_key)`を追加(`DELETE /cache/{cache_key}`。論理削除。削除後、同じ質問は再びキャッシュミスになる) |
+| 10 | SDKに、キャッシュの一覧(検索)と、時間指定の一括削除が無い(キャッシュをクリアする、または、削除する対象のキーを調べるために必要) | `cache.search()`(`GET /cache/search`)と、`cache.delete_by_time()`(`POST /cache/delete`)を追加。`delete_by_time()`の`preview_only`の既定値は`False`(サーバの既定と同じ。確認だけしたいときに`True`) |
 
 ## 実装内容
 
-### 1. `python/src/cacheai/resources/cache.py`
+### 1. `python/src/cacheai/resources/cache.py`、`python/src/cacheai/client.py`
 
 - `Cache.update()`に、`prompt: Optional[str]`、`cache_options: Optional[Dict[str, Any]]`を追加(ペイロードに含める)。docstringに、新規作成時のみ使われることを追記。
 - `Cache.get()`の呼び先を、`/cache/entry/{cache_key}`に変更。
+- `Cache.search()`、`Cache.delete_by_time()`を追加。`delete_by_time()`は、`after_timestamp`・`before_timestamp`のどちらも無いとき、サーバに送らずに`ValidationError`にする。
+- `Cache.delete(cache_key)`を追加(`DELETE /cache/{cache_key}`)。`Client._delete()`を追加(`_get`・`_update`と同じ形のエラー処理)。ハッシュ値、または検索結果の完全形式のキーで、削除できる。
 
 ### 2. `python/README.md`
 
@@ -34,7 +38,8 @@ Python SDK(`python/`、PyPIの`cacheai`)について、READMEと実際の動作�
 - Quick Start、環境変数の例に、`baseline_model_base_url`を追加。
 - 「Streaming」節を、「非対応(400)」に変更。
 - Configuration、API Referenceを修正(`baseline_model`、`baseline_model_base_url`、生成パラメータが無視されること)。
-- 「Cache Management」節を追加(`cache.update()`、`cache.get()`)。
+- 「Cache Management」節を追加(`cache.update()`、`cache.get()`、`cache.delete()`、`cache.search()`、`cache.delete_by_time()`)。
+- Quick Startに、「同じ質問を2回呼び、`cache_hit`が`False`、`True`と変わる」サンプルを追加。
 - 環境変数の表を修正(`CACHEAI_BASELINE_MODEL`の追加、必須の記載)。
 - 「Migration from OpenAI」を、「Differences from the OpenAI API」と移行チェックリストに置き換え。
 - Examplesのリンクを差し替え。
@@ -60,9 +65,11 @@ Python SDK(`python/`、PyPIの`cacheai`)について、READMEと実際の動作�
 ## 確認・テスト
 
 - 実施済み(2026-11-29):
-  - `pytest` 14件が成功(既存8件、新規6件: `tests/test_cache_fields.py`。ヒット時・ミス時の項目、登録に失敗しても回答を返すこと、項目が無い応答、`cache.get()`のパス、`cache.update()`の本文)。
+  - `pytest` 24件が成功(既存8件、新規16件: `tests/test_cache_fields.py`。ヒット時・ミス時の項目、登録に失敗しても回答を返すこと、項目が無い応答、`cache.get()`のパス、`cache.update()`の本文、`cache.delete()`のパスと、DELETEリクエスト、`cache.search()`の条件と既定値、`cache.delete_by_time()`の範囲・プレビュー・条件なしのエラー、必要なヘッダー(認可、Content-Type、User-Agent)が、すべてのリクエストで送られること、キャッシュ無効時のヘッダー、chatのリクエストの内容)。
   - 1.0.0のwheelをビルドし、新しい環境に入れて、`__version__`と、パッケージのバージョンが1.0.0であることを確認。
   - 稼働中のWebAPIに対する通し(キャッシュミス→ベースライン→登録→ヒット、`cache_hit`の値、ハッシュ値での`cache.get()`)が成功。
+  - 同じく通し(ミス→ヒット→`cache.delete()`(ハッシュ値)→ミスに戻る)が成功。存在しないキーの削除は、`NotFoundError`。
+  - 同じく通し(`cache.search()`で、登録したエントリが1件見つかる→`delete_by_time(preview_only=True)`で対象1件、削除されない→`delete_by_time()`(既定)で1件が削除される→ミスに戻る)が成功。範囲は、テスト用エントリの前後3秒だけ。条件なしは`ValidationError`。
 - 未実施: 実サーバでの`cache.update()`の単独の確認(通しでは、キャッシュミス時の自動登録として確認済み)。
 
 ## 範囲外(別のissue)
