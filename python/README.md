@@ -79,6 +79,20 @@ response = client.chat.completions.create(
 print(response.choices[0].message.content)
 ```
 
+### Try the cache: ask the same question twice
+
+```python
+messages = [{"role": "user", "content": "What is the deepest lake in the world?"}]
+
+for i in (1, 2):
+    response = client.chat.completions.create(model="gpt-4o-mini", messages=messages)
+    print(i, response.cache_hit)
+# 1 False  <- cache miss: the SDK called your baseline LLM and registered the answer
+# 2 True   <- cache hit: the answer came from the cache (usually faster)
+```
+
+If the same question was already cached, the first call is also a hit. To try again from a cache miss, delete the entry (see [Cache Management](#cache-management)).
+
 ### With Environment Variables
 
 ```python
@@ -242,6 +256,9 @@ client.cache.update(
 
 # Get a cache entry
 client.cache.get(cache_key: str) -> Dict
+
+# Delete a cache entry (logical deletion): the same question is a cache miss again
+client.cache.delete(cache_key: str) -> Dict
 ```
 
 An anonymous cache (`cache_options={"anonymous": True}`) is shared among users (within the same company for business use). Registering and updating anonymous caches, and operating on other users' caches, may require administrator permission.

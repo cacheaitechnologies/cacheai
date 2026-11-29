@@ -20,14 +20,16 @@ Fix the inconsistencies between the README and the actual behavior of the Python
 | 5 | `cache.get()` calls the old alias `GET /cache/{cache_key}`, which was removed from the specification (405 on the running server) | Change it to `GET /cache/entry/{cache_key}` |
 | 6 | `cache.update()` has no explicit `prompt` and `cache_options` (anonymous registration) arguments (they can be passed through `**kwargs`) | Make them explicit arguments and update the docstring |
 | 7 | "Examples" in the README links to files that do not exist (`streaming_example.py`, `error_handling.py`) | Replace the links with existing examples |
+| 9 | The SDK has no method to delete a cache entry (the cache has to be cleared, for example before switching the model in an evaluation) | Add `cache.delete(cache_key)` (`DELETE /cache/{cache_key}`, logical deletion; the same question is a cache miss again after deletion) |
 | 8 | `ChatCompletion` has no cache hit/miss fields, so users cannot tell whether an answer is a hit or a miss | Add `cache_hit`, `cache_key`, `processing_time` and `requires_baseline_model`. Keep the values of the WebAPI response also on a cache miss (when the baseline model's answer is returned) |
 
 ## Implementation
 
-### 1. `python/src/cacheai/resources/cache.py`
+### 1. `python/src/cacheai/resources/cache.py`, `python/src/cacheai/client.py`
 
 - Add `prompt: Optional[str]` and `cache_options: Optional[Dict[str, Any]]` to `Cache.update()` (included in the payload). Document in the docstring that they are used only when an entry is created.
 - Change the target of `Cache.get()` to `/cache/entry/{cache_key}`.
+- Add `Cache.delete(cache_key)` (`DELETE /cache/{cache_key}`) and `Client._delete()` (same error handling as `_get` and `_update`). An entry can be deleted by the hash or by the full key returned by the cache search.
 
 ### 2. `python/README.md`
 
@@ -36,7 +38,8 @@ Fix the inconsistencies between the README and the actual behavior of the Python
 - Add `baseline_model_base_url` to the Quick Start and to the environment variable examples.
 - Change the "Streaming" section to "not supported (400)".
 - Fix Configuration and API Reference (`baseline_model`, `baseline_model_base_url`, generation parameters are ignored).
-- Add the "Cache Management" section (`cache.update()`, `cache.get()`).
+- Add the "Cache Management" section (`cache.update()`, `cache.get()`, `cache.delete()`).
+- Add an example to the Quick Start that asks the same question twice (`cache_hit` changes from `False` to `True`).
 - Fix the table of environment variables (add `CACHEAI_BASELINE_MODEL`, mark the required ones).
 - Replace "Migration from OpenAI" with "Differences from the OpenAI API" and a migration checklist.
 - Replace the links in Examples.
@@ -62,9 +65,10 @@ Fix the inconsistencies between the README and the actual behavior of the Python
 ## Checks and tests
 
 - Done (2026-11-29):
-  - `pytest`: 14 tests passed (8 existing, 6 new in `tests/test_cache_fields.py`: the fields on a hit and on a miss, the answer is returned even if registration fails, a response without the fields, the path of `cache.get()`, the body of `cache.update()`).
+  - `pytest`: 16 tests passed (8 existing, 8 new in `tests/test_cache_fields.py`: the fields on a hit and on a miss, the answer is returned even if registration fails, a response without the fields, the path of `cache.get()`, the body of `cache.update()`, the path of `cache.delete()` and the DELETE request).
   - Built the wheel of 1.0.0, installed it in a clean environment, and confirmed that `__version__` and the package version are 1.0.0.
   - A run against the running WebAPI succeeded (cache miss → baseline → registration → hit, the value of `cache_hit`, `cache.get()` with the hash).
+  - A run of miss → hit → `cache.delete()` (with the hash) → miss again succeeded. Deleting an unknown key raises `NotFoundError`.
 - Not done: a separate check of `cache.update()` against the real server (it was confirmed as the automatic registration on a cache miss in the run above).
 
 ## Out of scope (separate issues)

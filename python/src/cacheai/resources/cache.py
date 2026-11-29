@@ -122,3 +122,35 @@ class Cache:
         except Exception as e:
             logger.error(f"Cache retrieval failed: {e}")
             raise
+
+    def delete(
+        self,
+        cache_key: str,
+    ) -> Dict[str, Any]:
+        """
+        Delete a cache entry by cache_key (logical deletion).
+
+        After deletion, the same question is a cache miss again. The new answer
+        is registered when the SDK calls your baseline model on that miss.
+
+        Args:
+            cache_key: Cache key (the ``cache_key`` of the chat completion response, or
+                the full key returned by the cache search)
+
+        Returns:
+            Response data of the deletion
+
+        Raises:
+            AuthenticationError: If authentication fails
+            PermissionDeniedError: If user doesn't have permission to delete the entry
+            NotFoundError: If cache entry not found
+        """
+        logger.info(f"Deleting cache: cache_key={cache_key}")
+
+        try:
+            response_data = self._client._delete(f"/cache/{cache_key}")
+            logger.info("Cache deleted successfully")
+            return response_data
+        except Exception as e:
+            logger.error(f"Cache deletion failed: {e}")
+            raise

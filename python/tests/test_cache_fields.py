@@ -90,3 +90,27 @@ def test_cache_update_sends_prompt_and_cache_options():
     assert upd.call_args.args[0] == f"/cache/{KEY}"
     body = upd.call_args.kwargs["json"]
     assert body["output"] == "o" and body["prompt"] == "p" and body["cache_options"] == {"anonymous": False}
+
+
+def test_cache_delete_uses_the_delete_path():
+    client = _client()
+    with patch.object(client, "_delete", return_value={"message": "ok", "cache_key": KEY}) as dele:
+        r = client.cache.delete(KEY)
+    assert dele.call_args.args[0] == f"/cache/{KEY}"
+    assert r["cache_key"] == KEY
+
+
+def test_client_delete_sends_a_delete_request():
+    client = _client()
+
+    class _Resp:
+        ok = True
+        status_code = 200
+
+        def json(self):
+            return {"message": "ok"}
+
+    with patch.object(client._session, "delete", return_value=_Resp()) as dele:
+        assert client._delete(f"/cache/{KEY}") == {"message": "ok"}
+    assert dele.call_args.args[0] == f"https://api.cacheai.tech/v1/cache/{KEY}"
+    assert dele.call_args.kwargs["headers"]["Authorization"] == "Bearer test-key"
