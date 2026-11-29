@@ -1,11 +1,24 @@
 """Basic chat completion example using Cache AI Python API."""
 
+import argparse
 import os
 from cacheai import Client, CacheAIError
 
+DEFAULT_PROMPT = "What is LLM?"
+
 def main():
     """Run a basic chat completion example."""
-    
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "prompt",
+        nargs="?",
+        default=os.getenv("CACHEAI_EXAMPLE_PROMPT", DEFAULT_PROMPT),
+        help=f"Prompt to send to the chat completion API (default: {DEFAULT_PROMPT!r})",
+    )
+    args = parser.parse_args()
+    prompt = args.prompt
+
     # Initialize client
     # You can set API keys via environment variables:
     # export CACHEAI_API_KEY="your-cacheai-api-key"
@@ -35,12 +48,13 @@ def main():
         response = client.chat.completions.create(
             model="gpt-3.5-turbo",
             messages=[
-                {"role": "user", "content": "What is LLM?"}
+                {"role": "user", "content": prompt}
             ]
         )
-        
-        print(f"User: What is LLM?")
+
+        print(f"User: {prompt}")
         print(f"Assistant: {response.choices[0].message.content}")
+        print(f"Cache hit: {response.cache_hit}")
         print()
         
         print("=" * 60)

@@ -26,16 +26,26 @@ class Cache:
         output: Optional[str] = None,
         model_id: Optional[str] = None,
         converter_type: Optional[str] = None,
+        prompt: Optional[str] = None,
+        cache_options: Optional[Dict[str, Any]] = None,
         **kwargs: Any,
     ) -> Dict[str, Any]:
         """
         Update cache entry by cache_key.
+
+        If the cache entry does not exist yet (for example, right after a cache
+        miss), it is created. ``prompt`` and ``cache_options`` are used only
+        when a new entry is created.
 
         Args:
             cache_key: Cache key (CacheDB key / hash value from CacheKeyConverter)
             output: Updated generated result
             model_id: Updated model ID
             converter_type: Updated converter type
+            prompt: Original prompt, registered when a new entry is created
+            cache_options: Where to register a new entry, e.g.
+                ``{"anonymous": True}`` for an anonymous cache shared within the
+                same company. Omit it to register a user-specific cache.
             **kwargs: Additional fields to update
 
         Returns:
@@ -59,6 +69,10 @@ class Cache:
             payload["model_id"] = model_id
         if converter_type is not None:
             payload["converter_type"] = converter_type
+        if prompt is not None:
+            payload["prompt"] = prompt
+        if cache_options is not None:
+            payload["cache_options"] = cache_options
 
         # Add additional fields
         payload.update(kwargs)
@@ -66,7 +80,7 @@ class Cache:
         # Validate that there are fields to update
         if not payload:
             raise ValidationError(
-                "At least one field to update must be provided (output, model_id, converter_type, etc.)"
+                "At least one field to update must be provided (output, model_id, converter_type, prompt, cache_options, etc.)"
             )
 
         logger.debug(f"Update payload: {payload}")
@@ -102,7 +116,7 @@ class Cache:
         logger.info(f"Getting cache: cache_key={cache_key}")
 
         try:
-            response_data = self._client._get(f"/cache/{cache_key}")
+            response_data = self._client._get(f"/cache/entry/{cache_key}")
             logger.debug(f"Cache retrieved: {response_data}")
             return response_data
         except Exception as e:
