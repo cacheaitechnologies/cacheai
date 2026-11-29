@@ -19,6 +19,8 @@ from cacheai.exceptions import (
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_MODEL = "gpt-3.5-turbo"
+
 
 class Completions:
     """Chat completions resource."""
@@ -29,7 +31,7 @@ class Completions:
     def create(
         self,
         *,
-        model: str,
+        model: Optional[str] = None,
         messages: List[Dict[str, str]],
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
@@ -44,7 +46,7 @@ class Completions:
         Create a chat completion.
 
         Args:
-            model: ID of the model to use
+            model: Model name (can be omitted)
             messages: List of messages in the conversation
             temperature: Sampling temperature (0-2)
             max_tokens: Maximum number of tokens to generate
@@ -58,6 +60,8 @@ class Completions:
         Returns:
             ChatCompletion or Iterator[ChatCompletionChunk] if streaming
         """
+        model = model or DEFAULT_MODEL
+
         # Build request payload
         payload = {
             "model": model,

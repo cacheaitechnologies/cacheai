@@ -23,6 +23,7 @@ Fix the inconsistencies between the README and the actual behavior of the Python
 | 8 | `ChatCompletion` has no cache hit/miss fields, so users cannot tell whether an answer is a hit or a miss | Add `cache_hit`, `cache_key`, `processing_time` and `requires_baseline_model`. Keep the values of the WebAPI response also on a cache miss (when the baseline model's answer is returned) |
 | 9 | The SDK has no method to delete a cache entry | Add `cache.delete(cache_key)` (`DELETE /cache/{cache_key}`, logical deletion; the same question is a cache miss again after deletion) |
 | 10 | The SDK has no way to list (search) cache entries or to delete them by time range (needed to clear the cache or to find the key to delete) | Add `cache.search()` (`GET /cache/search`) and `cache.delete_by_time()` (`POST /cache/delete`). The default of `preview_only` in `delete_by_time()` is `False` (same as the server; use `True` only to check the target) |
+| 11 | `model` of `chat.completions.create()` is required and omitting it raises `TypeError` (`model` can be omitted) | Make `model` optional |
 
 ## Implementation
 
@@ -41,6 +42,7 @@ Fix the inconsistencies between the README and the actual behavior of the Python
 - Change the "Streaming" section to "not supported (400)".
 - Fix Configuration and API Reference (`baseline_model`, `baseline_model_base_url`, generation parameters are ignored).
 - Add the "Cache Management" section (`cache.update()`, `cache.get()`, `cache.delete()`, `cache.search()`, `cache.delete_by_time()`).
+- Fix the signature of `create()` in the README so that `model` can be omitted.
 - Add an example to the Quick Start that asks the same question twice (`cache_hit` changes from `False` to `True`).
 - Fix the table of environment variables (add `CACHEAI_BASELINE_MODEL`, mark the required ones).
 - Replace "Migration from OpenAI" with "Differences from the OpenAI API" and a migration checklist.
@@ -48,6 +50,7 @@ Fix the inconsistencies between the README and the actual behavior of the Python
 
 ### 3. `python/src/cacheai/types.py`, `python/src/cacheai/resources/chat.py`
 
+- Make `model` of `create()` `Optional[str] = None` (can be omitted).
 - Add `cache_hit: Optional[bool]`, `cache_key: Optional[str]`, `processing_time: Optional[float]` and `requires_baseline_model: Optional[bool]` to `ChatCompletion` (`None` if the server does not return them).
 - On a cache miss, save the values of the WebAPI response before it is replaced by the baseline model's response, and attach them to the replaced response (`cache_hit=False`, `requires_baseline_model=True`).
 - Add the section "Hit or miss: the cache fields of the response" to the README.
@@ -67,10 +70,11 @@ Fix the inconsistencies between the README and the actual behavior of the Python
 ## Checks and tests
 
 - Done (2026-11-29):
-  - `pytest`: 24 tests passed (8 existing, 16 new in `tests/test_cache_fields.py`: the fields on a hit and on a miss, the answer is returned even if registration fails, a response without the fields, the path of `cache.get()`, the body of `cache.update()`, the path of `cache.delete()` and the DELETE request, the conditions and defaults of `cache.search()`, and the range, the preview and the error without a time condition of `cache.delete_by_time()`, the required headers (authorization, Content-Type, User-Agent) are sent with every request, the header for a disabled cache, and the content of the chat request).
+  - `pytest`: 25 tests passed (8 existing, 17 new in `tests/test_cache_fields.py`: the fields on a hit and on a miss, the answer is returned even if registration fails, a response without the fields, the path of `cache.get()`, the body of `cache.update()`, the path of `cache.delete()` and the DELETE request, the conditions and defaults of `cache.search()`, and the range, the preview and the error without a time condition of `cache.delete_by_time()`, the required headers (authorization, Content-Type, User-Agent) are sent with every request, the header for a disabled cache, the content of the chat request, and the omission of `model`).
   - Built the wheel of 1.0.0, installed it in a clean environment, and confirmed that `__version__` and the package version are 1.0.0.
   - A run against the running WebAPI succeeded (cache miss → baseline → registration → hit, the value of `cache_hit`, `cache.get()` with the hash).
   - A run of miss → hit → `cache.delete()` (with the hash) → miss again succeeded. Deleting an unknown key raises `NotFoundError`.
+  - A run of `create()` without `model` (miss → hit) succeeded.
   - A run of `cache.search()` (the registered entry is found) → `delete_by_time(preview_only=True)` (1 target, nothing is deleted) → `delete_by_time()` with the default (1 entry is deleted) → a cache miss again succeeded. The range was only 3 seconds around the test entry. Without a time condition it raises `ValidationError`.
 - Not done: a separate check of `cache.update()` against the real server (it was confirmed as the automatic registration on a cache miss in the run above).
 

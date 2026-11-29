@@ -92,7 +92,6 @@ def main():
         # Make a chat completion request
         # Since the prompt is unique, it will call the Baseline model
         response = client.chat.completions.create(
-            model="gpt-5.2",  # Default model for OpenAI baseline
             messages=[
                 {"role": "user", "content": prompt}
             ],
