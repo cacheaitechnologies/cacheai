@@ -7,6 +7,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from cacheai.version import __version__
 from cacheai.resources import Chat
 from cacheai.resources.cache import Cache
 from cacheai.exceptions import (
@@ -120,22 +121,12 @@ class Client:
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
-            "User-Agent": "cacheai-python/0.1.0",
+            "User-Agent": f"cacheai-python/{__version__}",
         }
 
         # Add cache control header
         if not self.enable_cache:
             headers["X-CacheAI-Enable-Cache"] = "false"
-
-        # Add baseline configuration headers
-        if self.baseline_model_provider:
-            headers["X-CacheAI-Baseline-Model-Provider"] = self.baseline_model_provider
-        if self.baseline_model:
-            headers["X-CacheAI-Baseline-Model"] = self.baseline_model
-        if self.baseline_model_api_key:
-            headers["X-CacheAI-Baseline-Model-API-Key"] = self.baseline_model_api_key
-        if self.baseline_model_base_url:
-            headers["X-CacheAI-Baseline-Model-Base-URL"] = self.baseline_model_base_url
 
         if extra_headers:
             headers.update(extra_headers)

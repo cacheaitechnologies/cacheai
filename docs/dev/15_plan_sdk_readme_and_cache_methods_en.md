@@ -67,7 +67,7 @@ Fix the inconsistencies between the README and the actual behavior of the Python
 ## Checks and tests
 
 - Done (2026-11-29):
-  - `pytest`: 21 tests passed (8 existing, 13 new in `tests/test_cache_fields.py`: the fields on a hit and on a miss, the answer is returned even if registration fails, a response without the fields, the path of `cache.get()`, the body of `cache.update()`, the path of `cache.delete()` and the DELETE request, the conditions and defaults of `cache.search()`, and the range, the preview and the error without a time condition of `cache.delete_by_time()`).
+  - `pytest`: 24 tests passed (8 existing, 16 new in `tests/test_cache_fields.py`: the fields on a hit and on a miss, the answer is returned even if registration fails, a response without the fields, the path of `cache.get()`, the body of `cache.update()`, the path of `cache.delete()` and the DELETE request, the conditions and defaults of `cache.search()`, and the range, the preview and the error without a time condition of `cache.delete_by_time()`, the required headers (authorization, Content-Type, User-Agent) are sent with every request, the header for a disabled cache, and the content of the chat request).
   - Built the wheel of 1.0.0, installed it in a clean environment, and confirmed that `__version__` and the package version are 1.0.0.
   - A run against the running WebAPI succeeded (cache miss → baseline → registration → hit, the value of `cache_hit`, `cache.get()` with the hash).
   - A run of miss → hit → `cache.delete()` (with the hash) → miss again succeeded. Deleting an unknown key raises `NotFoundError`.

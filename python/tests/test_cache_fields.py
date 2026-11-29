@@ -160,3 +160,43 @@ def test_delete_by_time_requires_a_time_condition():
         with pytest.raises(ValidationError):
             client.cache.delete_by_time()
     assert not post.called
+
+
+def test_required_headers_are_sent_with_every_request():
+    from cacheai import __version__
+
+    client = _client()
+
+    class _Resp:
+        ok = True
+        status_code = 200
+
+        def json(self):
+            return {}
+
+    for method, call in (("get", lambda: client._get("/cache/search")),
+                         ("post", lambda: client._post("/cache/delete", json={})),
+                         ("put", lambda: client._update("/cache/k", json={})),
+                         ("delete", lambda: client._delete("/cache/k"))):
+        with patch.object(client._session, method, return_value=_Resp()) as m:
+            call()
+        headers = m.call_args.kwargs["headers"]
+        assert headers["Authorization"] == "Bearer test-key"
+        assert headers["Content-Type"] == "application/json"
+        assert headers["User-Agent"] == f"cacheai-python/{__version__}"
+
+
+def test_cache_disabled_header_is_sent_only_when_the_cache_is_disabled():
+    assert "X-CacheAI-Enable-Cache" not in Client(api_key="test-key")._get_headers()
+    assert Client(api_key="test-key", enable_cache=False)._get_headers()["X-CacheAI-Enable-Cache"] == "false"
+
+
+def test_chat_request_sends_the_model_and_the_messages():
+    client = _client()
+    messages = [{"role": "user", "content": "q"}]
+    data = dict(_completion(), cache_hit=True, cache_key=KEY)
+    with patch.object(client, "_post", return_value=data) as post:
+        client.chat.completions.create(model="m", messages=messages)
+    assert post.call_args.args[0] == "/chat/completions"
+    payload = post.call_args.kwargs["json"]
+    assert payload["model"] == "m" and payload["messages"] == messages

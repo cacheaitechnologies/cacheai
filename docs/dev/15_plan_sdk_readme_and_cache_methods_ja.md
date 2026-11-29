@@ -65,7 +65,7 @@ Python SDK(`python/`、PyPIの`cacheai`)について、READMEと実際の動作�
 ## 確認・テスト
 
 - 実施済み(2026-11-29):
-  - `pytest` 21件が成功(既存8件、新規13件: `tests/test_cache_fields.py`。ヒット時・ミス時の項目、登録に失敗しても回答を返すこと、項目が無い応答、`cache.get()`のパス、`cache.update()`の本文、`cache.delete()`のパスと、DELETEリクエスト、`cache.search()`の条件と既定値、`cache.delete_by_time()`の範囲・プレビュー・条件なしのエラー)。
+  - `pytest` 24件が成功(既存8件、新規16件: `tests/test_cache_fields.py`。ヒット時・ミス時の項目、登録に失敗しても回答を返すこと、項目が無い応答、`cache.get()`のパス、`cache.update()`の本文、`cache.delete()`のパスと、DELETEリクエスト、`cache.search()`の条件と既定値、`cache.delete_by_time()`の範囲・プレビュー・条件なしのエラー、必要なヘッダー(認可、Content-Type、User-Agent)が、すべてのリクエストで送られること、キャッシュ無効時のヘッダー、chatのリクエストの内容)。
   - 1.0.0のwheelをビルドし、新しい環境に入れて、`__version__`と、パッケージのバージョンが1.0.0であることを確認。
   - 稼働中のWebAPIに対する通し(キャッシュミス→ベースライン→登録→ヒット、`cache_hit`の値、ハッシュ値での`cache.get()`)が成功。
   - 同じく通し(ミス→ヒット→`cache.delete()`(ハッシュ値)→ミスに戻る)が成功。存在しないキーの削除は、`NotFoundError`。
