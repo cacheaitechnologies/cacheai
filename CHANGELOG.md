@@ -6,6 +6,7 @@
 - `ChatCompletion` now has the cache fields returned by the server: `cache_hit`, `cache_key`, `processing_time` and `requires_baseline_model`. On a cache miss, the values of the Cache AI response are kept in the response that carries your baseline LLM's answer (`cache_hit` is `False`).
 - `cache.update()` accepts `prompt` and `cache_options` as explicit arguments.
 - `cache.delete()` deletes a cache entry (`DELETE /cache/{cache_key}`, logical deletion): the same question is a cache miss again.
+- `cache.search()` searches your cache entries (`GET /cache/search`), and `cache.delete_by_time()` deletes your entries registered in a time range (`POST /cache/delete`; `preview_only=True` only returns the target).
 - README: "How it works", the cache fields, an example that asks the same question twice (miss, then hit), the differences from the OpenAI API with a migration checklist, and the Cache Management section.
 
 ### Changed

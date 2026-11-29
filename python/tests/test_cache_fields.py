@@ -114,3 +114,49 @@ def test_client_delete_sends_a_delete_request():
         assert client._delete(f"/cache/{KEY}") == {"message": "ok"}
     assert dele.call_args.args[0] == f"https://api.cacheai.tech/v1/cache/{KEY}"
     assert dele.call_args.kwargs["headers"]["Authorization"] == "Bearer test-key"
+
+
+def test_cache_search_sends_the_conditions():
+    client = _client()
+    with patch.object(client, "_get", return_value={"total": 0, "results": []}) as get:
+        r = client.cache.search(search_text="fuji", include_deleted=True, page=2, per_page=5)
+    assert get.call_args.args[0] == "/cache/search"
+    assert get.call_args.kwargs["params"] == {
+        "page": 2, "per_page": 5, "search_text": "fuji", "include_deleted": "true"}
+    assert r["total"] == 0
+
+
+def test_cache_search_defaults():
+    client = _client()
+    with patch.object(client, "_get", return_value={"total": 0, "results": []}) as get:
+        client.cache.search()
+    assert get.call_args.kwargs["params"] == {"page": 1, "per_page": 20}
+
+
+def test_delete_by_time_sends_the_range_and_deletes_by_default():
+    client = _client()
+    with patch.object(client, "_post", return_value={"message": "ok"}) as post:
+        client.cache.delete_by_time(after_timestamp="2026-09-01T00:00:00+09:00")
+    assert post.call_args.args[0] == "/cache/delete"
+    assert post.call_args.kwargs["json"] == {
+        "include_deleted": False, "preview_only": False, "after_timestamp": "2026-09-01T00:00:00+09:00"}
+
+
+def test_delete_by_time_preview_only():
+    client = _client()
+    with patch.object(client, "_post", return_value={"message": "preview"}) as post:
+        client.cache.delete_by_time(before_timestamp="2026-09-30T00:00:00+09:00", preview_only=True)
+    body = post.call_args.kwargs["json"]
+    assert body["preview_only"] is True
+    assert "after_timestamp" not in body and body["before_timestamp"] == "2026-09-30T00:00:00+09:00"
+
+
+def test_delete_by_time_requires_a_time_condition():
+    import pytest
+    from cacheai.exceptions import ValidationError
+
+    client = _client()
+    with patch.object(client, "_post") as post:
+        with pytest.raises(ValidationError):
+            client.cache.delete_by_time()
+    assert not post.called
