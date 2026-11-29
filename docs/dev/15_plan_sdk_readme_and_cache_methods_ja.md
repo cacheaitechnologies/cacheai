@@ -21,6 +21,7 @@ Python SDK(`python/`、PyPIの`cacheai`)について、READMEと実際の動作�
 | 8 | `ChatCompletion`に、キャッシュのヒット/ミスの項目が無く、利用者がヒットかミスかを判別できない | `cache_hit`、`cache_key`、`processing_time`、`requires_baseline_model`を追加。ミス時(ベースラインモデルの回答を返すとき)も、WebAPIの応答の値を保持する |
 | 9 | SDKに、キャッシュエントリの削除メソッドが無い | `cache.delete(cache_key)`を追加(`DELETE /cache/{cache_key}`。論理削除。削除後、同じ質問は再びキャッシュミスになる) |
 | 10 | SDKに、キャッシュの一覧(検索)と、時間指定の一括削除が無い(キャッシュをクリアする、または、削除する対象のキーを調べるために必要) | `cache.search()`(`GET /cache/search`)と、`cache.delete_by_time()`(`POST /cache/delete`)を追加。`delete_by_time()`の`preview_only`の既定値は`False`(サーバの既定と同じ。確認だけしたいときに`True`) |
+| 11 | `chat.completions.create()`の`model`が必須で、省略すると`TypeError`になる(`model`を省略可) | `model`を省略可にする |
 
 ## 実装内容
 
@@ -39,6 +40,7 @@ Python SDK(`python/`、PyPIの`cacheai`)について、READMEと実際の動作�
 - 「Streaming」節を、「非対応(400)」に変更。
 - Configuration、API Referenceを修正(`baseline_model`、`baseline_model_base_url`、生成パラメータが無視されること)。
 - 「Cache Management」節を追加(`cache.update()`、`cache.get()`、`cache.delete()`、`cache.search()`、`cache.delete_by_time()`)。
+- READMEの`create()`のシグネチャを、`model`が省略可に合わせて修正。
 - Quick Startに、「同じ質問を2回呼び、`cache_hit`が`False`、`True`と変わる」サンプルを追加。
 - 環境変数の表を修正(`CACHEAI_BASELINE_MODEL`の追加、必須の記載)。
 - 「Migration from OpenAI」を、「Differences from the OpenAI API」と移行チェックリストに置き換え。
@@ -46,6 +48,7 @@ Python SDK(`python/`、PyPIの`cacheai`)について、READMEと実際の動作�
 
 ### 3. `python/src/cacheai/types.py`、`python/src/cacheai/resources/chat.py`
 
+- `create()`の`model`を、`Optional[str] = None`にする(省略可)。
 - `ChatCompletion`に、`cache_hit: Optional[bool]`、`cache_key: Optional[str]`、`processing_time: Optional[float]`、`requires_baseline_model: Optional[bool]`を追加(サーバが返さないときは`None`)。
 - キャッシュミスのとき、ベースラインモデルの応答に置き換える前に、WebAPIの応答の値を保存し、置き換えた応答に付け直す(`cache_hit=False`、`requires_baseline_model=True`)。
 - READMEに、「Hit or miss: the cache fields of the response」の節を追加。
@@ -65,10 +68,11 @@ Python SDK(`python/`、PyPIの`cacheai`)について、READMEと実際の動作�
 ## 確認・テスト
 
 - 実施済み(2026-11-29):
-  - `pytest` 24件が成功(既存8件、新規16件: `tests/test_cache_fields.py`。ヒット時・ミス時の項目、登録に失敗しても回答を返すこと、項目が無い応答、`cache.get()`のパス、`cache.update()`の本文、`cache.delete()`のパスと、DELETEリクエスト、`cache.search()`の条件と既定値、`cache.delete_by_time()`の範囲・プレビュー・条件なしのエラー、必要なヘッダー(認可、Content-Type、User-Agent)が、すべてのリクエストで送られること、キャッシュ無効時のヘッダー、chatのリクエストの内容)。
+  - `pytest` 25件が成功(既存8件、新規17件: `tests/test_cache_fields.py`。ヒット時・ミス時の項目、登録に失敗しても回答を返すこと、項目が無い応答、`cache.get()`のパス、`cache.update()`の本文、`cache.delete()`のパスと、DELETEリクエスト、`cache.search()`の条件と既定値、`cache.delete_by_time()`の範囲・プレビュー・条件なしのエラー、必要なヘッダー(認可、Content-Type、User-Agent)が、すべてのリクエストで送られること、キャッシュ無効時のヘッダー、chatのリクエストの内容、`model`の省略)。
   - 1.0.0のwheelをビルドし、新しい環境に入れて、`__version__`と、パッケージのバージョンが1.0.0であることを確認。
   - 稼働中のWebAPIに対する通し(キャッシュミス→ベースライン→登録→ヒット、`cache_hit`の値、ハッシュ値での`cache.get()`)が成功。
   - 同じく通し(ミス→ヒット→`cache.delete()`(ハッシュ値)→ミスに戻る)が成功。存在しないキーの削除は、`NotFoundError`。
+  - 同じく通し(`model`を省略した`create()`で、ミス→ヒット)が成功。
   - 同じく通し(`cache.search()`で、登録したエントリが1件見つかる→`delete_by_time(preview_only=True)`で対象1件、削除されない→`delete_by_time()`(既定)で1件が削除される→ミスに戻る)が成功。範囲は、テスト用エントリの前後3秒だけ。条件なしは`ValidationError`。
 - 未実施: 実サーバでの`cache.update()`の単独の確認(通しでは、キャッシュミス時の自動登録として確認済み)。
 

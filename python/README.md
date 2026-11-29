@@ -42,7 +42,7 @@ The returned `ChatCompletion` has the usual fields (`choices`, `usage`, ...) and
 | `requires_baseline_model` | `True` if Cache AI asked the SDK to call your baseline LLM (cache miss), `None` on a cache hit. |
 
 ```python
-response = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": "..."}])
+response = client.chat.completions.create(messages=[{"role": "user", "content": "..."}])
 print(response.cache_hit)   # True: cache hit / False: cache miss (answered by your baseline LLM)
 ```
 
@@ -70,7 +70,6 @@ client = Client(
 
 # Create a chat completion
 response = client.chat.completions.create(
-    model="gpt-4o-mini",  # The model name sent to the baseline LLM
     messages=[
         {"role": "user", "content": "Hello, how are you?"}
     ]
@@ -85,7 +84,7 @@ print(response.choices[0].message.content)
 messages = [{"role": "user", "content": "What is the deepest lake in the world?"}]
 
 for i in (1, 2):
-    response = client.chat.completions.create(model="gpt-4o-mini", messages=messages)
+    response = client.chat.completions.create(messages=messages)
     print(i, response.cache_hit)
 # 1 False  <- cache miss: the SDK called your baseline LLM and registered the answer
 # 2 True   <- cache hit: the answer came from the cache (usually faster)
@@ -109,7 +108,6 @@ os.environ["CACHEAI_BASELINE_MODEL_BASE_URL"] = "https://api.openai.com/v1"
 client = Client()
 
 response = client.chat.completions.create(
-    model="gpt-3.5-turbo",
     messages=[{"role": "user", "content": "What is Python?"}]
 )
 
@@ -166,7 +164,6 @@ from cacheai import Client
 
 with Client(api_key="your-api-key") as client:
     response = client.chat.completions.create(
-        model="gpt-3.5-turbo",
         messages=[{"role": "user", "content": "Hello!"}]
     )
     print(response.choices[0].message.content)
@@ -194,7 +191,6 @@ client = Client(api_key="your-api-key")
 
 try:
     response = client.chat.completions.create(
-        model="gpt-3.5-turbo",
         messages=[{"role": "user", "content": "Hello!"}]
     )
 except AuthenticationError as e:
@@ -227,7 +223,7 @@ Client(
 
 ```python
 client.chat.completions.create(
-    model: str,                              # Model name sent to the baseline LLM
+    model: Optional[str] = None,             # Model name sent to the baseline LLM
     messages: List[Dict[str, str]],          # Conversation messages
     temperature: Optional[float] = None,     # Passed to the baseline LLM only
     max_tokens: Optional[int] = None,        # Passed to the baseline LLM only

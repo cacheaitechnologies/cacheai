@@ -200,3 +200,11 @@ def test_chat_request_sends_the_model_and_the_messages():
     assert post.call_args.args[0] == "/chat/completions"
     payload = post.call_args.kwargs["json"]
     assert payload["model"] == "m" and payload["messages"] == messages
+
+
+def test_omitted_model_is_sent_as_the_default_model():
+    client = _client()
+    data = dict(_completion(), cache_hit=True, cache_key=KEY)
+    with patch.object(client, "_post", return_value=data):
+        r = client.chat.completions.create(messages=[{"role": "user", "content": "q"}])
+    assert r.cache_hit is True
