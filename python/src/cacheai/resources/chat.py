@@ -101,8 +101,18 @@ class Completions:
                 
                 logger.info(f"Cache key from WebAPI: {cache_key}")
                 
+                # Keep the cache information of the WebAPI response (the baseline model's
+                # response replaces response_data below)
+                cache_info = {
+                    "cache_hit": False,
+                    "cache_key": cache_key,
+                    "processing_time": response_data.get("processing_time"),
+                    "requires_baseline_model": True,
+                }
+                
                 # Call Baseline model
                 response_data = self._call_baseline_model(model, messages, payload)
+                response_data.update(cache_info)
                 logger.info("Baseline model called successfully")
                 
                 # Update cache with baseline model response
